@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Crash Game</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #0d0d0d;
+      color: #f0f0f0;
+      font-family: 'Courier New', monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      height: 100vh;
+    }
+
+    header {
+      margin-top: 20px;
+      font-size: 2rem;
+      font-weight: bold;
+      text-transform: uppercase;
+      color: #00eaff; /* neon cyan */
+    }
+
+    #balance {
+      margin-top: 10px;
+      font-size: 1.2rem;
+      color: #fffa65; /* neon yellow */
+    }
+
+    #multiplier {
+      margin: 20px 0;
+      font-size: 2.5rem;
+      font-weight: bold;
+      color: #ff2e63; /* neon magenta */
+    }
+
+    /* Bet input */
+    #bet-area {
+      margin-bottom: 10px;
+    }
+    #betInput {
+      width: 100px;
+      padding: 6px;
+      border: none;
+      outline: none;
+      background: #222;
+      color: #00ff99;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    button {
+      padding: 12px 20px;
+      border: none;
+      background-color: #222;
+      color: #00ff99; /* neon green */
+      font-size: 1rem;
+      cursor: pointer;
+      border-radius: 0;
+      text-transform: uppercase;
+      font-weight: bold;
+      transition: background-color 0.2s;
+    }
+
+    button:hover {
+      background-color: #333;
+    }
+    button:active {
+      background-color: #555;
+    }
+
+    #resetBtn {
+      background-color: #b30000; /* red */
+      color: #fff;
+      margin-top: 20px;
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+    }
+    #resetBtn:hover {
+      background-color: #e60000;
+    }
+
+    /* Rocket area */
+    #game-area {
+      position: relative;
+      width: 200px;
+      height: 300px;
+      background-color: #111;
+      border: 2px solid #444;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .rocket {
+      width: 40px;
+      height: 60px;
+      position: absolute;
+      bottom: 0;
+      transition: bottom 0.1s linear;
+    }
+
+    .rocket img {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .boom {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ff2e63, #fffa65, transparent);
+      position: absolute;
+      bottom: 50%;
+      left: calc(50% - 30px);
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>Crash</header>
+  <div id="balance">Balance: $100.00</div>
+  <div id="multiplier">1.00x</div>
+
+  <div id="bet-area">
+    <input type="number" id="betInput" placeholder="Bet $" min="1"/>
+  </div>
+
+  <div id="game-area">
+    <div class="rocket" id="rocket">
+      <img src="https://static.vecteezy.com/system/resources/thumbnails/019/045/384/small/rocket-icon-simple-start-up-sign-and-symbol-png.png" alt="Rocket"/>
+    </div>
+    <div class="boom" id="boom"></div>
+  </div>
+
+  <div class="buttons">
+    <button id="startBtn">Start</button>
+    <button id="cashOutBtn">Cash Out</button>
+  </div>
+
+  <button id="resetBtn">Reset</button>
+
+  <script>
+    let balance = parseFloat(localStorage.getItem("balance")) || 100.00;
+    let betAmount = 0;
+    let playing = false;
+    let currentMultiplier = 1.0;
+    let incrementRate = 0.02;
+    let crashPoint = null;
+    let intervalId = null;
+
+    const balanceEl = document.getElementById("balance");
+    const multEl = document.getElementById("multiplier");
+    const rocket = document.getElementById("rocket");
+    const boom = document.getElementById("boom");
+    const betInput = document.getElementById("betInput");
+
+    function updateBalanceDisplay() {
+      balanceEl.textContent = "Balance: $" + balance.toFixed(2);
+      localStorage.setItem("balance", balance.toFixed(2));
+    }
+
+    function resetGame() {
+      clearInterval(intervalId);
+      playing = false;
+      currentMultiplier = 1.0;
+      crashPoint = null;
+      multEl.textContent = currentMultiplier.toFixed(2) + "x";
+      rocket.style.bottom = "0px";
+      boom.style.display = "none";
+    }
+
+    function randomCrashPoint() {
+      // Mostly between 1.1x and 2x, rare higher
+      const r = Math.random();
+      if (r < 0.7) return 1.1 + Math.random() * 0.9; // 70% under 2x
+      if (r < 0.95) return 2 + Math.random() * 1.5; // 25% between 2–3.5x
+      return 3.5 + Math.random() * 2.5; // 5% between 3.5–6x
+    }
+
+    function startGame() {
+      if (playing) return;
+      betAmount = parseFloat(betInput.value);
+      if (!betAmount || betAmount <= 0 || betAmount > balance) {
+        alert("Enter a valid bet amount within your balance.");
+        return;
+      }
+      balance -= betAmount;
+      updateBalanceDisplay();
+
+      playing = true;
+      crashPoint = randomCrashPoint();
+      intervalId = setInterval(() => {
+        currentMultiplier += incrementRate;
+        multEl.textContent = currentMultiplier.toFixed(2) + "x";
+
+        let rocketHeight = Math.min((currentMultiplier * 20), 240);
+        rocket.style.bottom = rocketHeight + "px";
+
+        if (currentMultiplier >= crashPoint) {
+          clearInterval(intervalId);
+          playing = false;
+          multEl.textContent = "💥 Crash at " + crashPoint.toFixed(2) + "x";
+          boom.style.display = "block";
+          setTimeout(() => boom.style.display = "none", 800);
+        }
+      }, 100);
+    }
+
+    function cashOut() {
+      if (!playing) return;
+      const winnings = betAmount * currentMultiplier;
+      balance += winnings;
+      updateBalanceDisplay();
+      clearInterval(intervalId);
+      multEl.textContent = "✔ Cashed at " + currentMultiplier.toFixed(2) + "x";
+      playing = false;
+    }
+
+    document.getElementById("startBtn").addEventListener("click", () => {
+      resetGame();
+      startGame();
+    });
+    document.getElementById("cashOutBtn").addEventListener("click", () => cashOut());
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      balance = 100.00;
+      updateBalanceDisplay();
+      resetGame();
+    });
+
+    updateBalanceDisplay();
+    resetGame();
+  </script>
+</body>
+</html>
